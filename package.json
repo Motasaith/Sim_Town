@@ -1,0 +1,18 @@
+{
+  "name": "simcity-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A browser city builder in the style of SimCity BuildIt, with a GTA-style roam mode.",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "0.160.1"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  }
+}

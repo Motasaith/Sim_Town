@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>SimTown Web - City Builder + Roam</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏙️</text></svg>" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bubbles"></div>
+<div id="labels"></div>
+<div id="floats"></div>
+
+<div id="loading"><div class="ld-title">🏙️ SimTown</div><div class="ld-sub">Building your city...</div><div class="ld-bar"><i></i></div></div>
+
+<div id="ui">
+  <div id="topbar">
+    <div class="lvl">
+      <div class="badge" id="lvlNum">1</div>
+      <div class="xpwrap"><div id="xpbar"></div><span id="xpText"></span></div>
+    </div>
+    <div class="chips">
+      <div class="chip sim" title="Simoleons"><span class="ci">§</span><b id="vSim">0</b></div>
+      <div class="chip cash" title="SimCash"><span class="ci">💎</span><b id="vCash">0</b></div>
+      <div class="chip" title="Population"><span class="ci">👥</span><b id="vPop">0</b></div>
+      <div class="chip" id="chHappy" title="Happiness"><span class="ci">😊</span><b id="vHappy">0%</b></div>
+      <div class="chip clickable" id="chStore" title="Warehouse"><span class="ci">📦</span><b id="vStore">0/0</b></div>
+    </div>
+    <div class="right">
+      <button id="btnSpeed" class="rb" title="Game speed">⏩ ×1</button>
+      <button id="btnClock" class="rb" title="Day / night cycle">☀️</button>
+      <button id="btnSettings" class="rb" title="Settings">⚙️</button>
+    </div>
+  </div>
+
+  <div id="goal"></div>
+  <div id="meters" title="Click to toggle unhappy-house warnings"></div>
+
+  <div id="bottombar">
+    <button class="bb" id="btnBuild"><span>🏗️</span>Build</button>
+    <button class="bb" id="btnRoad"><span>🛣️</span>Roads</button>
+    <button class="bb" id="btnCollect"><span>💰</span>Collect</button>
+    <button class="bb" id="btnStorage"><span>📦</span>Storage</button>
+    <button class="bb" id="btnOrders"><span>📋</span>Orders<i id="ordBadge"></i></button>
+    <button class="bb" id="btnBull"><span>🚧</span>Bulldoze</button>
+    <button class="bb roamBtn" id="btnRoam"><span>🚶</span>Roam</button>
+  </div>
+
+  <div id="drawer">
+    <div id="tabs"></div>
+    <div id="cards"></div>
+  </div>
+
+  <div id="ghostbar">
+    <div id="ghostInfo"></div>
+    <div class="gbtns">
+      <button id="gRot" title="Rotate (R)">⟳</button>
+      <button id="gNo" class="no" title="Cancel (Esc)">✖</button>
+      <button id="gYes" class="yes" title="Place (Enter)">✔</button>
+    </div>
+  </div>
+  <div id="toolhint"></div>
+
+  <div id="card"></div>
+  <div id="modal"><div id="modalBox"></div></div>
+  <div id="toasts"></div>
+</div>
+
+<div id="roamhud">
+  <canvas id="minimap" width="220" height="220"></canvas>
+  <div id="rhName"></div>
+  <div id="rhSpeed"><b id="rhKmh">0</b><span>km/h</span></div>
+  <div id="rhCoins"><span id="rhSim">§ 0</span></div>
+  <div id="mHud">
+    <div id="mTitle"></div>
+    <div id="mRow"><div id="mArrow"></div><div id="mObj"></div></div>
+    <div id="mTime"><i></i></div>
+    <div id="mDist"></div>
+    <button id="mCancel">Cancel (M)</button>
+  </div>
+  <div id="mBanner"></div>
+  <div id="rhPrompt"></div>
+  <div id="rhHelp">WASD move &nbsp; Shift run &nbsp; Space jump &nbsp; Mouse look &nbsp; E car &nbsp; F inspect &nbsp; M cancel mission &nbsp; Q turn camera &nbsp; B back to builder</div>
+  <button id="roamExit">🏗️ Back to builder (B)</button>
+  <div id="joy"><div id="joyknob"></div></div>
+  <div id="lookpad"></div>
+  <div id="touchBtns"><button id="btnJump">⤒</button><button id="btnRun">»</button><button id="btnAct">E</button></div>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

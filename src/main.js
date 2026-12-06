@@ -9,20 +9,25 @@ import { updateTraffic, clearTraffic, traffic } from './traffic.js';
 import { initUI, updateUI, drawRoamHud } from './ui.js';
 import { updateSigns } from './models.js';
 import { loadHeroes, updateHeroNight } from './hero.js';
+import * as F from './features.js';
+import { initFx, updateFx } from './fx.js';
 
 const canvas = document.getElementById('c');
 initGfx(canvas);
 await loadHeroes();
 
 if (!G.load()) G.newGame();
+F.ensure();
+F.initFeatures();
 setQuality(S.settings.quality || 'high');
 
 initCity(canvas, document.getElementById('bubbles'), document.getElementById('labels'));
 initRoam(canvas);
 initUI();
+initFx();
 
 on('reset', () => {
-  G.resetSave(); clearTraffic(); G.newGame(); fullRefresh();
+  G.resetSave(); clearTraffic(); G.newGame(); F.ensure(); fullRefresh();
   const c = city.cam; c.gTarget.set(0, 0, 0); c.gDist = 150;
 });
 
@@ -56,11 +61,13 @@ function frame() {
 }
 function step(dt) {
   G.tick(dt);
+  F.tickFeatures(dt);
   const focus = roam.active ? new THREE.Vector3(roam.p.x, 0, roam.p.z) : cityTarget();
   applyTime(S.tod, focus);
   animateWorld(dt, gfx.camera.position);
   updateRoam(dt);
   updateCity(dt);
+  updateFx(dt);
   updateTraffic(dt, focus, gfx.night);
   updateSigns(gfx.night);
   updateHeroNight(gfx.night);
@@ -77,7 +84,8 @@ requestAnimationFrame(() => {
   fullRefresh();
   frame();
   setTimeout(() => document.getElementById('loading').classList.add('done'), 300);
+  if (F.dailyReady()) setTimeout(() => document.getElementById('btnDaily').click(), 1200);
 });
 
 // handy for debugging in the console
-window.__sim = { G, gfx, city, roam, traffic, step, missions: Missions };
+window.__sim = { G, gfx, city, roam, traffic, step, missions: Missions, F };

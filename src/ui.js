@@ -11,6 +11,9 @@ import * as Roam from './roam.js';
 import { gfx, setQuality, applyTime } from './gfx.js';
 import { fmt, fmtTime } from './util.js';
 import { traffic } from './traffic.js';
+import * as UI2 from './ui2.js';
+import * as F from './features.js';
+import { SPECIAL } from './data.js';
 
 const $ = (id) => document.getElementById(id);
 let drawerCat = 'res';
@@ -32,6 +35,17 @@ export function initUI() {
   $('meters').onclick = () => { city.showNeeds = !city.showNeeds; G.toast(city.showNeeds ? 'Showing unhappy homes' : 'Hiding warnings'); };
   $('gRot').onclick = rotateGhost; $('gYes').onclick = confirmPlace; $('gNo').onclick = cancelTool;
   $('roamExit').onclick = () => Roam.stop();
+  $('btnDaily').onclick = () => openModal('daily');
+  $('btnPass').onclick = () => openModal('pass');
+  UI2.setApi({ openModal, focusDisaster: () => { select(0); } });
+  on('market', () => { if (['market', 'depot', 'vushop', 'daily', 'pass', 'storage'].includes(modalKind)) renderModal(); $('card')._h = ''; });
+  on('pass', () => { if (modalKind === 'pass') renderModal(); });
+  on('special', () => { if (modalKind === 'storage') renderModal(); });
+  on('drop', ({ k, b }) => {
+    const e = b && city.ents.get(b.id);
+    if (e) floatAt(e.root.position.x, e.model.bubbleY + 5, e.root.position.z, `${SPECIAL[k].i} ${SPECIAL[k].n}!`);
+    else toast(`${SPECIAL[k].i} You found a ${SPECIAL[k].n}!`);
+  });
   $('modal').addEventListener('pointerdown', (e) => { if (e.target === $('modal')) closeModal(); });
   $('modalBox').addEventListener('click', onModalClick);
   $('card').addEventListener('click', onCardClick);
@@ -43,7 +57,8 @@ export function initUI() {
   on('tool', onTool);
   on('ghost', onGhost);
   on('confirm', ({ msg, ok }) => confirmDialog(msg, ok));
-  on('askparcel', ([px, pz]) => confirmDialog(`Buy this land for ${fmt(G.nextParcelCost())} §?`, () => G.unlockParcel(px, pz)));
+  on('openmodal', (k) => openModal(k));
+  on('askparcel', ([px, pz]) => askExpand('land', () => G.nextParcelItems(), (cash) => G.unlockParcel(px, pz, cash)));
   on('levelup', onLevelUp);
   on('goal', (g) => toast(`✅ Goal complete! +${g.sim} §`));
   on('collected', ({ b, res }) => {
@@ -92,6 +107,8 @@ function updateTop() {
   const hasBub = S.buildings.some(G.hasBubble); $('btnCollect').classList.toggle('on', hasBub);
   $('btnRoad').classList.toggle('on', city.tool.mode === 'road'); $('btnBull').classList.toggle('on', city.tool.mode === 'bulldoze');
   $('btnBuild').classList.toggle('on', $('drawer').classList.contains('open'));
+  $('btnDaily').classList.toggle('glow', F.dailyReady());
+  $('btnPass').classList.toggle('glow', S.pass && S.pass.claimed < F.passTier());
   const done = S.orders.filter((o) => G.hasItems(o.items)).length; const ob = $('ordBadge'); ob.style.display = done ? 'flex' : 'none'; ob.textContent = done;
 }
 
@@ -122,8 +139,8 @@ function renderDrawer() {
   $('tabs').innerHTML = CATS.map((c) => `<button class="tab ${c.id === drawerCat ? 'on' : ''}" data-c="${c.id}">${c.i} ${c.n}</button>`).join('');
   const list = Object.values(CATALOG).filter((d) => d.cat === drawerCat).sort((a, b) => a.lvl - b.lvl || a.cost - b.cost);
   $('cards').innerHTML = list.map((d) => {
-    const locked = S.level < d.lvl, c = G.cost(d.id);
-    return `<div class="bcard ${locked ? 'locked' : ''} ${!locked && S.sim < c ? 'poor' : ''}" data-id="${d.id}" data-lock="Level ${d.lvl}"><img data-t="${d.id}" alt=""/><div class="nm">${d.n}</div><div class="pr">${fmt(c)} §</div></div>`;
+    const locked = S.level < d.lvl, c = G.cost(d.id), built = d.unique && S.buildings.some((b) => b.type === d.id);
+    return `<div class="bcard ${locked ? 'locked' : ''} ${!locked && (S.sim < c || built) ? 'poor' : ''}" data-id="${d.id}" data-lock="Level ${d.lvl}"><img data-t="${d.id}" alt=""/><div class="nm">${d.n}</div><div class="pr">${built ? 'Built' : fmt(c) + ' §'}</div></div>`;
   }).join('');
   // fill thumbnails over a few frames so the menu opens instantly
   const imgs = [...$('cards').querySelectorAll('img')]; let i = 0;
@@ -134,6 +151,7 @@ function onDrawerClick(e) {
   const c = e.target.closest('.bcard'); if (!c) return;
   const d = CATALOG[c.dataset.id];
   if (S.level < d.lvl) { G.toast(`Reach level ${d.lvl} to unlock the ${d.n}.`); return; }
+  if (d.unique && S.buildings.some((b) => b.type === d.id)) { G.toast(`You already have a ${d.n}.`); return; }
   closeDrawer(); setTool('place', { type: d.id });
 }
 function onTool(mode) {
@@ -160,7 +178,10 @@ function renderCard() {
   let h = `<button class="x" data-a="close">✖</button>`;
   const title = d.kind === 'house' ? `${HOUSE_NAMES[b.lvl - 1]}` : d.n;
   h += `<h3>${title}</h3><div class="sub">${d.kind === 'house' ? `Level ${b.lvl} home · ${b.pop ?? HOUSE_POP[b.lvl - 1]} residents` : d.desc || d.n}</div>`;
-  if (b.st === 'build' || b.st === 'up') {
+  const fx = (b.dmg || b.st === 'done') ? UI2.cardHtml(b) : null;
+  if (fx !== null) {
+    h += fx;
+  } else if (b.st === 'build' || b.st === 'up') {
     const left = (b.t1 - S.gt) / S.settings.speed, tot = (b.t1 - b.t0) / S.settings.speed;
     h += `<div class="row"><span>${b.st === 'build' ? '🔨 Under construction' : '⬆️ Upgrading'}</span><b>${fmtTime(left)}</b></div><div class="pbar"><i style="width:${Math.min(100, (1 - left / tot) * 100)}%"></i></div>`;
     h += `<div class="btns"><button class="btn gold" data-a="skip" ${S.cash < G.skipCost(b) ? 'disabled' : ''}>Skip 💎 ${G.skipCost(b)}</button></div>`;
@@ -169,6 +190,7 @@ function renderCard() {
     h += `<div class="row"><span>😊 Happiness</span><b>${hp}%</b></div><div class="pbar"><i style="width:${hp}%"></i></div>`;
     h += `<div class="needs">${NEEDS.map((n) => { const v = b.need?.[n.id] ?? 0; return `<span class="need ${v >= 0.99 ? '' : 'bad'}">${n.i} ${n.n}</span>`; }).join('')}</div>`;
     h += `<div class="row"><span>💰 Taxes per cycle</span><b>${G.incomeFor(b)} §</b></div>`;
+    const bo = Object.entries(b.boost || {}); if (bo.length) h += `<div class="row"><span>⭐ Specialization boost</span><b>+${Math.round(bo.reduce((a, [, v]) => a + v, 0) * 100)}% residents</b></div>`;
     if (b.coins > 0) h += `<div class="btns"><button class="btn gold" data-a="collect">Collect ${b.coins} §</button></div>`;
     if (b.lvl < 8) {
       const req = upgradeCost(b.lvl), sim = upgradeSimoleons(b.lvl), lvReq = HOUSE_LVL_REQ[b.lvl];
@@ -211,6 +233,7 @@ function onCardClick(e) {
   const t = e.target.closest('[data-a]'); if (!t) return;
   const id = city.selected, a = t.dataset.a;
   if (a === 'close') { select(0); return; }
+  if (a.startsWith('f:')) { UI2.cardAction(a, t, view.byId.get(id)); $('card')._h = ''; renderCard(); return; }
   if (a === 'collect') G.collect(id);
   if (a === 'upgrade') G.upgradeHouse(id);
   if (a === 'skip') G.skip(id);
@@ -234,8 +257,12 @@ function confirmDialog(msg, ok) {
 }
 function renderModal() {
   const box = $('modalBox'); let h = `<button class="mx" data-m="close">✖</button>`;
-  if (modalKind === 'storage') {
-    h += `<h2>📦 Warehouse</h2><div class="row" style="display:flex;justify-content:space-between"><b>${G.used()} / ${S.cap}</b><button class="btn gold" data-m="expand">Expand +30 · ${fmt(G.capCost())} §</button></div><div class="pbar" style="margin:8px 0"><i style="width:${G.used() / S.cap * 100}%"></i></div>`;
+  const x = UI2.modalHtml(modalKind);
+  if (x !== null) h += x;
+  else if (modalKind === 'storage') {
+    const req = G.capItems();
+    h += `<h2>📦 Warehouse</h2><div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>${G.used()} / ${S.cap}</b><span>${specChips(req)}</span><button class="btn gold" data-m="expand">Expand +30</button></div><div class="pbar" style="margin:8px 0"><i style="width:${G.used() / S.cap * 100}%"></i></div>`;
+    h += `<h3 style="margin:6px 0 2px">Expansion items <small style="font-weight:400;color:#5a6b7c">(no warehouse space; found when collecting, from orders, ships, planes and rewards)</small></h3><div class="igrid">${Object.entries(SPECIAL).map(([k, v]) => `<div class="icell" style="cursor:default"><span class="e">${v.i}</span>${v.n}<br/><b>×${G.spec(k)}</b><br/><small>${v.grp === 'land' ? 'for land' : 'for storage'}</small></div>`).join('')}</div><h3 style="margin:10px 0 2px">Goods</h3>`;
     const ids = Object.keys(S.items).sort();
     h += ids.length ? `<div class="igrid">${ids.map((k) => `<div class="icell" data-m="sell1" data-i="${k}" title="Tap to sell one"><span class="e">${ITEMS[k].i}</span>${ITEMS[k].n}<br/><b>×${S.items[k]}</b><br/><small>sell 1: ${Math.round(ITEMS[k].price * 0.8)} §</small></div>`).join('')}</div>` : `<p>Your warehouse is empty. Build factories to make materials!</p>`;
   } else if (modalKind === 'orders') {
@@ -279,8 +306,10 @@ function onModalClick(e) {
   const t = e.target.closest('[data-m]'); if (!t) return;
   const m = t.dataset.m;
   if (m === 'close') { closeModal(); return; }
+  if (m.startsWith('f:')) { if (!UI2.modalAction(m, t)) renderModal(); return; }
+  if (['market', 'depot', 'vushop', 'daily', 'pass'].includes(m)) { openModal(m); return; }
   if (m === 'yes') { const cb = confirmCb; closeModal(); cb && cb(); return; }
-  if (m === 'expand') G.expandStorage();
+  if (m === 'expand') { askExpand('storage', G.capItems, (cash) => G.expandStorage(cash), 'storage'); return; }
   if (m === 'sell1') G.sellItem(t.dataset.i, 1);
   if (m === 'deliver') G.completeOrder(+t.dataset.i);
   if (m === 'reroll') G.rerollOrder(+t.dataset.i);
@@ -289,6 +318,22 @@ function onModalClick(e) {
   if (m === 'save') { G.save(); G.toast('Game saved.'); }
   if (m === 'reset') { confirmDialog('This erases your city. Really start over?', () => { emit('reset'); }); return; }
   renderModal();
+}
+const specChips = (req) => Object.entries(req).map(([k, v]) => `<span class="it ${G.spec(k) >= v ? '' : 'bad'}">${SPECIAL[k].i} ${G.spec(k)}/${v}</span>`).join('');
+// land / storage expansion with special items, buying missing ones with SimCash
+function askExpand(what, reqFn, doIt, back) {
+  const req = reqFn(), miss = G.missingCash(req);
+  modalKind = 'confirm';
+  confirmCb = null;
+  $('modalBox').innerHTML = `<h2>${what === 'land' ? '🗺️ Expand your land' : '📦 Expand the warehouse'}</h2><p>You need:</p><div style="font-size:18px">${specChips(req)}</div>
+    ${miss ? `<p class="sub">Missing items can be bought for ${miss} 💎.</p>` : ''}
+    <div class="btns">${miss ? `<button class="btn gold" data-m="xcash">Buy missing and expand · ${miss} 💎</button>` : '<button class="btn green" data-m="xgo">Expand</button>'}<button class="btn" data-m="close">Cancel</button></div>`;
+  $('modal').classList.add('show');
+  const box = $('modalBox');
+  box.querySelectorAll('[data-m=xgo],[data-m=xcash]').forEach((bt) => bt.addEventListener('click', (ev) => {
+    ev.stopPropagation(); const ok = doIt(bt.dataset.m === 'xcash');
+    if (ok && back) openModal(back); else if (ok) closeModal();
+  }));
 }
 function startRoam(id) { closeDrawer(); $('card').classList.remove('show'); Roam.start(id); }
 

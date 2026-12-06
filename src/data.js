@@ -58,7 +58,30 @@ export const GOODS = {
   donut:   { n: 'Donut',        i: '🍩', store: 'donu', t: 110, need: { sugar: 2, seeds: 1 } },
   coffee:  { n: 'Coffee',       i: '☕', store: 'donu', t: 160, need: { seeds: 2, sugar: 1 } },
   cake:    { n: 'Cake',         i: '🍰', store: 'donu', t: 220, need: { sugar: 2, flour: 1, feed: 1 } },
+  // Gardening supplies
+  grass:   { n: 'Grass',        i: '🌿', store: 'gard', t: 70,  need: { seeds: 1, shovel: 1 } },
+  sapling: { n: 'Tree Sapling', i: '🌳', store: 'gard', t: 100, need: { seeds: 2, shovel: 1 } },
+  gfurn:   { n: 'Garden Chairs',i: '🪑', store: 'gard', t: 150, need: { plastic: 2, wood: 2, textiles: 1 } },
+  firepit: { n: 'Fire Pit',     i: '🔥', store: 'gard', t: 190, need: { bricks: 2, shovel: 1, cement: 1 } },
+  gnome:   { n: 'Garden Gnome', i: '🧙', store: 'gard', t: 210, need: { cement: 2, glue: 1 } },
+  // Fast food
+  icecream:{ n: 'Ice Cream',    i: '🍦', store: 'fast', t: 120, need: { feed: 1, sugar: 2 } },
+  fries:   { n: 'Fries',        i: '🍟', store: 'fast', t: 140, need: { veg: 2, feed: 1 } },
+  pizza:   { n: 'Pizza',        i: '🍕', store: 'fast', t: 200, need: { flour: 1, veg: 1, feed: 1 } },
+  burger:  { n: 'Burger',       i: '🍔', store: 'fast', t: 230, need: { flour: 1, veg: 1, feed: 2 } },
+  lemonade:{ n: 'Lemonade',     i: '🍋', store: 'fast', t: 170, need: { glass: 1, sugar: 1, berries: 1 } },
 };
+
+// special items: never made in factories, dropped by the city, rewards and trade. They do not use warehouse space.
+export const SPECIAL = {
+  camera: { n: 'Camera',      i: '📷', grp: 'storage' },
+  lock:   { n: 'Lock',        i: '🔒', grp: 'storage' },
+  bars:   { n: 'Steel Bars',  i: '⛓️', grp: 'storage' },
+  dozer:  { n: 'Bulldozer',   i: '🚜', grp: 'land' },
+  roller: { n: 'Road Roller', i: '🛻', grp: 'land' },
+  excav:  { n: 'Excavator',   i: '⛏️', grp: 'land' },
+};
+export const SPECIAL_CASH = 6; // SimCash to buy one missing special item
 
 export const ITEMS = {};
 for (const [k, v] of Object.entries(RAW)) ITEMS[k] = { id: k, raw: true, ...v };
@@ -124,10 +147,45 @@ export const CATALOG = {
   clock:  c({ n: 'Clock Tower',   cat: 'land', w: 2, d: 2, cost: 22000, lvl: 15, kind: 'land', joy: 0.16, r: 12, tour: 40, desc: 'A proud symbol of your city. Tourists pay a visit.' }),
   wheel:  c({ n: 'Ferris Wheel',  cat: 'land', w: 4, d: 4, cost: 38000, lvl: 19, kind: 'land', joy: 0.2,  r: 14, tour: 80, desc: 'Sky-high fun and a steady tourist income.' }),
   mill:   c({ n: 'Windmill',      cat: 'land', w: 3, d: 3, cost: 30000, lvl: 24, kind: 'land', joy: 0.18, r: 13, tour: 60, desc: 'Charming countryside landmark.' }),
+
+  // more stores
+  gard: c({ n: 'Gardening Supplies', cat: 'com', w: 3, d: 2, cost: 9500,  lvl: 13, kind: 'store', desc: 'Grass, saplings and garden decor.' }),
+  fast: c({ n: 'Fast Food',          cat: 'com', w: 3, d: 2, cost: 16000, lvl: 25, kind: 'store', desc: 'Ice cream, pizza and burgers.' }),
+
+  // trade and Vu (one of each)
+  thq:     c({ n: 'Global Trade HQ', cat: 'hq', w: 3, d: 3, cost: 2500,  lvl: 6,  kind: 'thq',     unique: true, desc: 'Sell your goods in a market stall and buy from other mayors.' }),
+  depot:   c({ n: 'Trade Depot',     cat: 'hq', w: 2, d: 2, cost: 3000,  lvl: 9,  kind: 'depot',   unique: true, desc: 'Barter with travelling traders: swap items you have for items you need.' }),
+  vu:      c({ n: 'Vu Tower',        cat: 'hq', w: 2, d: 2, cost: 6000,  lvl: 10, kind: 'vu',      unique: true, desc: "Dr. Vu's tower. Launch disasters, repair the damage and earn Vu Passes." }),
+  port:    c({ n: 'Cargo Port',      cat: 'hq', w: 4, d: 3, cost: 9000,  lvl: 12, kind: 'port',    unique: true, edge: true, desc: 'A cargo ship docks here. Fill its crates for big rewards. Must touch the coast.' }),
+  airport: c({ n: 'Cargo Airport',   cat: 'hq', w: 4, d: 4, cost: 18000, lvl: 18, kind: 'airport', unique: true, desc: 'Send cargo planes to other cities for rare rewards.' }),
+
+  // specializations: raise the population of nearby homes (boost per category is capped)
+  cinema:   c({ n: 'Movie Theater',      cat: 'spec', spec: 'ent',   w: 2, d: 2, cost: 7000,  lvl: 13, kind: 'spec', boost: 0.06, r: 10 }),
+  bowling:  c({ n: 'Bowling Alley',      cat: 'spec', spec: 'ent',   w: 3, d: 2, cost: 11000, lvl: 15, kind: 'spec', boost: 0.08, r: 11 }),
+  concert:  c({ n: 'Concert Hall',       cat: 'spec', spec: 'ent',   w: 3, d: 3, cost: 24000, lvl: 20, kind: 'spec', boost: 0.12, r: 13 }),
+  stadium:  c({ n: 'Stadium',            cat: 'spec', spec: 'ent',   w: 4, d: 4, cost: 52000, lvl: 26, kind: 'spec', boost: 0.2,  r: 16 }),
+  library:  c({ n: 'Library',            cat: 'spec', spec: 'edu',   w: 2, d: 2, cost: 6500,  lvl: 12, kind: 'spec', boost: 0.06, r: 10 }),
+  college:  c({ n: 'Community College',  cat: 'spec', spec: 'edu',   w: 3, d: 2, cost: 15000, lvl: 16, kind: 'spec', boost: 0.09, r: 12 }),
+  univ:     c({ n: 'University',         cat: 'spec', spec: 'edu',   w: 4, d: 3, cost: 38000, lvl: 22, kind: 'spec', boost: 0.15, r: 15 }),
+  planet:   c({ n: 'Planetarium',        cat: 'spec', spec: 'edu',   w: 3, d: 3, cost: 48000, lvl: 27, kind: 'spec', boost: 0.17, r: 15 }),
+  busterm:  c({ n: 'Bus Terminal',       cat: 'spec', spec: 'trans', w: 3, d: 2, cost: 9000,  lvl: 14, kind: 'spec', boost: 0.07, r: 12 }),
+  helipad:  c({ n: 'Heliport',           cat: 'spec', spec: 'trans', w: 2, d: 2, cost: 26000, lvl: 24, kind: 'spec', boost: 0.1,  r: 14 }),
+  trainst:  c({ n: 'Train Station',      cat: 'spec', spec: 'trans', w: 4, d: 2, cost: 34000, lvl: 21, kind: 'spec', boost: 0.13, r: 15 }),
+  lifeguard:c({ n: 'Lifeguard Tower',    cat: 'spec', spec: 'beach', w: 2, d: 2, cost: 8000,  lvl: 16, kind: 'spec', boost: 0.08, r: 11, edge: true }),
+  boardwalk:c({ n: 'Boardwalk',          cat: 'spec', spec: 'beach', w: 3, d: 2, cost: 18000, lvl: 19, kind: 'spec', boost: 0.11, r: 13, edge: true }),
+  resort:   c({ n: 'Beach Resort',       cat: 'spec', spec: 'beach', w: 3, d: 3, cost: 42000, lvl: 23, kind: 'spec', boost: 0.17, r: 15, edge: true }),
 };
+export const SPECS = {
+  ent:   { n: 'Entertainment',  i: '🎭' },
+  edu:   { n: 'Education',      i: '🎓' },
+  trans: { n: 'Transportation', i: '🚌' },
+  beach: { n: 'Beach',          i: '🏖️' },
+};
+export const SPEC_CAP = 0.35; // max population boost per specialization type
 for (const [k, v] of Object.entries(CATALOG)) {
   v.id = k;
   if (v.kind === 'factory') { v.desc = `Produces ${RAW[v.makes].n}.`; }
+  if (v.kind === 'spec') { v.desc = `${SPECS[v.spec].n}: +${Math.round(v.boost * 100)}% population for homes within ${v.r} tiles.${v.edge ? ' Must touch the coast.' : ''}`; }
 }
 
 export const CATS = [
@@ -138,6 +196,8 @@ export const CATS = [
   { id: 'svc',  n: 'Services',  i: '🚒' },
   { id: 'park', n: 'Parks',     i: '🌳' },
   { id: 'land', n: 'Landmarks', i: '🗼' },
+  { id: 'spec', n: 'Specialize', i: '⭐' },
+  { id: 'hq',   n: 'Trade & Vu', i: '🚢' },
 ];
 
 export const STORE_ITEMS = {};
@@ -164,13 +224,16 @@ export function upgradeCost(L) {
 export function upgradeTime(L) { return 25 + L * 20; }
 export function upgradeSimoleons(L) { return Math.round(100 * Math.pow(2.1, L - 1)); }
 
-export const BUILD_TIME = { house: 8, util: 12, svc: 20, park: 6, factory: 10, store: 14, land: 40 };
+export const BUILD_TIME = { house: 8, util: 12, svc: 20, park: 6, factory: 10, store: 14, land: 40, spec: 30, thq: 20, depot: 16, vu: 25, port: 30, airport: 40 };
 
 export function xpForLevel(L) { return Math.round(70 + L * L * 14); }
 
 export function houseCost(count) { return Math.round(120 * Math.pow(1.12, count)); }
 
 export function parcelCost(n) { return Math.round(800 * Math.pow(1.55, n)); }
+// special items for land and storage expansion (BuildIt style)
+export function parcelItems(n) { const k = 1 + Math.floor(n / 2); return { dozer: k, roller: k, excav: k }; }
+export function storageItems(cap) { const k = 1 + Math.floor((cap - 120) / 60); return { camera: k, lock: k, bars: k }; }
 
 // income cycle (game seconds) and per-pop coin value
 export const TAX_CYCLE = 30;

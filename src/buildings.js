@@ -207,7 +207,7 @@ const STORE_STYLE = {
   donu: { c: 0xf6c9d8, s: '#e0489a', a: 0xe85aa8 },
 };
 function store(P, rng, def) {
-  const st = STORE_STYLE[def.id], W = 18, D = 12, out = { bubbleY: 10 };
+  const st = STORE_STYLE[def.id] || { c: 0xe8e0cc, a: 0x3a8fd8, s: '#3a8fd8' }, W = 18, D = 12, out = { bubbleY: 10 };
   lot(P, W, D, PAVE);
   P.facade('res', [14, FLOOR * 2, 7], [0, 0.2, -2], st.c, uo(rng));
   P.box('plain', [14.2, 0.8, 7.2], [0, 0.2 + FLOOR * 2 - 0.8, -2], st.c); // top band covers windows
@@ -408,6 +408,18 @@ function landmark(P, rng, def, id) {
   return out;
 }
 
+// Simple block used for trade / Vu / specialization buildings until their Blender model loads.
+const GENERIC_COL = { thq: 0xf1ece0, depot: 0xd88a3a, vu: 0x2b2438, port: 0x8a8f94, airport: 0xd8dde2, spec: 0xe0d6f0 };
+function generic(P, rng, def) {
+  const W = (def.w || 2) * T, D = (def.d || 2) * T, c = GENERIC_COL[def.kind] || 0xdcd4c4;
+  lot(P, W, D, PAVE);
+  const h = def.kind === 'vu' ? 24 : 6 + Math.min(def.w, def.d) * 2;
+  P.facade('res', [W - 4, h, D - 4], [0, 0.2, 0], c, uo(rng));
+  P.box('plain', [W - 3.6, 0.6, D - 3.6], [0, 0.2 + h, 0], 0x8e8e88);
+  P.extra(signBoard(def.n.toUpperCase(), '#2f6fb5', '#fff', [Math.min(W - 4, def.n.length * 0.7 + 2), 1.4, 0.3], [0, h * 0.6, D / 2 - 1.8]));
+  return { bubbleY: h + 4 };
+}
+
 // -------------------------------------------------------------------- public API
 export function buildModel(typeId, opts = {}) {
   const def = CATALOG[typeId];
@@ -424,7 +436,7 @@ export function buildModel(typeId, opts = {}) {
     case 'util': info = util(P, rng, def, typeId); break;
     case 'park': info = park(P, rng, def, typeId); break;
     case 'land': info = landmark(P, rng, def, typeId); break;
-    default: info = {};
+    default: info = generic(P, rng, def);
   }
   const group = P.build();
   return { group, bubbleY: info.bubbleY || 10, spin: info.spin || [], smoke: info.smoke || [] };

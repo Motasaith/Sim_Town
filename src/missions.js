@@ -160,7 +160,7 @@ function endMission(ok, reason) {
     const xp = Math.round(m.xp * (m.spec ? 1.5 : 1));
     S.sim += sim; G.addXp(xp);
     const cash = Math.random() < 0.15 ? 1 : 0; if (cash) S.cash += 1;
-    S.stats.missions = (S.stats.missions || 0) + 1; missions.done++;
+    S.stats.missions = (S.stats.missions || 0) + 1; missions.done++; emit('missionDone');
     banner('MISSION COMPLETE', '#7dff9a', `+${sim} §   +${xp} XP${cash ? '   +1 💎' : ''}${frac > 0.5 ? '   Speed bonus!' : ''}`);
     emit('sfx', 'levelup');
   } else banner(reason === 'cancel' ? 'Mission cancelled' : 'Mission failed', '#ff6a6a', reason === 'time' ? 'Out of time' : '');

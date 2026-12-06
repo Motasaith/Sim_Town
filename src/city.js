@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { gfx, roadTexture, paintTerrain } from './gfx.js';
 import { buildModel } from './buildings.js';
 import { treeGeometries } from './models.js';
-import { T, MAP, HALF, PARCEL, PARCELS, CATALOG, ITEMS } from './data.js';
+import { T, MAP, HALF, PARCEL, PARCELS, CATALOG, ITEMS, SPECIAL } from './data.js';
+import * as F from './features.js';
 import * as G from './game.js';
 import { S, view, emit, on } from './game.js';
 import { clamp, fmtTime, fmt } from './util.js';
@@ -231,7 +232,9 @@ function bubbleEl(id) {
 }
 function onBubble(id) {
   const b = view.byId.get(id); if (!b) return;
-  if (G.hasBubble(b)) G.collect(id); else select(id);
+  if (G.hasBubble(b)) G.collect(id);
+  else if (F.attention(b) === '💰') { select(id); emit('openmodal', 'market'); }
+  else select(id);
 }
 const vp = new THREE.Vector3();
 const frustum = new THREE.Frustum(), pm = new THREE.Matrix4();
@@ -242,7 +245,9 @@ function updateBubbles(time) {
     const b = e.b;
     let html = '', cls = 'bub';
     const near = cam.dist < 190 || !city.active;
-    if (b.st === 'build') { html = `<span class="ic">🔨</span><span class="tm">${fmtTime((b.t1 - S.gt) / S.settings.speed)}</span>`; cls += ' chip'; }
+    const att = F.attention(b);
+    if (att && b.st === 'done') { html = `<span class="ic">${att}</span>`; cls += b.dmg ? ' chip warn' : ' coin'; }
+    else if (b.st === 'build') { html = `<span class="ic">🔨</span><span class="tm">${fmtTime((b.t1 - S.gt) / S.settings.speed)}</span>`; cls += ' chip'; }
     else if (b.st === 'up') { html = `<span class="ic">⬆️</span><span class="tm">${fmtTime((b.t1 - S.gt) / S.settings.speed)}</span>`; cls += ' chip'; }
     else if (b.coins > 0) { html = `<span class="ic">💰</span><span class="tm">${fmt(b.coins)}</span>`; cls += ' coin'; }
     else if (b.out.length) { const it = ITEMS[b.out[0]]; html = `<span class="ic">${it.i}</span>${b.out.length > 1 ? `<span class="tm">×${b.out.length}</span>` : ''}`; cls += ' item'; }
@@ -286,7 +291,7 @@ function updateParcelLabels() {
     vp.project(camera); el.style.display = '';
     el.dataset.p = px + ',' + pz;
     el.style.transform = `translate(${((vp.x + 1) / 2 * w).toFixed(1)}px,${((1 - vp.y) / 2 * h).toFixed(1)}px) translate(-50%,-50%)`;
-    const txt = `🔒 ${fmt(G.nextParcelCost())} §`; if (el.textContent !== txt) el.textContent = txt;
+    const txt = `🔒 ${Object.entries(G.nextParcelItems()).map(([k, v]) => SPECIAL[k].i + v).join(' ')}`; if (el.textContent !== txt) el.textContent = txt;
   });
 }
 

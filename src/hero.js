@@ -27,10 +27,18 @@ const FILES = {
   play: { file: 'park_play.glb', bubbleY: 9 },
   plaza: { file: 'park_plaza.glb', bubbleY: 12 },
   'house:8': { file: 'skyscraper.glb', bubbleY: 70 },
+  thq: { file: 'thq.glb', bubbleY: 22 },
+  depot: { file: 'depot.glb', bubbleY: 11 },
+  vu: { file: 'vu.glb', bubbleY: 32 },
+  port: { file: 'port.glb', bubbleY: 18 },
+  airport: { file: 'airport.glb', bubbleY: 17 },
 };
+const SPEC_BUBBLE = { cinema: 13, bowling: 14, concert: 12, stadium: 17, library: 12, college: 19, univ: 18, planet: 15,
+  busterm: 10, helipad: 15, trainst: 12, lifeguard: 12, boardwalk: 9, resort: 23 };
+for (const [k, y] of Object.entries(SPEC_BUBBLE)) FILES[k] = { file: `spec_${k}.glb`, bubbleY: y };
 const HOUSE_BUBBLE = [0, 9, 13, 15, 14, 19, 27, 52];
 for (let lv = 1; lv <= 7; lv++) FILES['house:' + lv] = { file: [`house${lv}a.glb`, `house${lv}b.glb`], bubbleY: HOUSE_BUBBLE[lv] };
-for (const k of ['bsup', 'hard', 'farm', 'fash', 'furn', 'appl', 'donu']) FILES[k] = { file: `store_${k}.glb`, bubbleY: 13 };
+for (const k of ['bsup', 'hard', 'farm', 'fash', 'furn', 'appl', 'donu', 'gard', 'fast']) FILES[k] = { file: `store_${k}.glb`, bubbleY: 13 };
 for (const k of ['metal', 'wood', 'minerals', 'plastic', 'seeds', 'textiles', 'sugar', 'glass', 'chemicals', 'feed']) FILES['f_' + k] = { file: `fac_${k}.glb`, bubbleY: 15 };
 
 const CAR_FILES = ['sedan', 'hatch', 'taxi', 'police', 'van', 'truck', 'bus'];

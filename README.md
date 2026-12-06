@@ -30,6 +30,21 @@ capacity, trade orders, power / water / sewage / waste, fire / police / health /
 parks and landmarks that raise happiness, pollution, land expansion by parcel, XP and levels with unlocks,
 SimCash to skip timers, a goal chain, day and night, offline progress, autosave (localStorage).
 
+**Trade & Vu** (build menu tab):
+- Global Trade HQ: a 5-slot market stall to sell your goods, plus listings from other mayors to buy.
+- Trade Depot: barter offers from travelling traders.
+- Cargo Port (must touch the coast): a ship docks with 3 crates to fill before it leaves.
+- Cargo Airport: send planes on 3 routes for rare rewards.
+- Vu Tower: launch a meteor, tornado or giant lizard on your own city, repair the damage with
+  materials and earn Vu Passes to spend in the Vu shop.
+
+**Specializations** (Specialize tab): Entertainment, Education, Transportation and Beach buildings
+that boost the population of nearby homes (capped per category).
+
+**Expansion items:** new land needs Bulldozers, Road Rollers and Excavators; a bigger warehouse needs
+Cameras, Locks and Bars. They drop from taxes, orders and missions, and missing ones can be bought with SimCash.
+**Daily rewards** (7-day streak) and the **Mayor's Pass** (tasks give points, 25 reward tiers) are in the top bar.
+
 ## Roam mode
 
 Press **Roam**, choose one of 8 characters. WASD, Shift to run, Space to jump, mouse to look
@@ -49,7 +64,11 @@ Touch controls (joystick and look pad) appear on touch devices.
 - `src/buildings.js`, `src/models.js` procedural models, cars, humans
 - `src/gfx.js` renderer, sky, day/night, terrain, water
 - `src/roam.js`, `src/traffic.js` roam mode, AI traffic and pedestrians
-- `src/ui.js`, `src/style.css` HUD and menus
+- `src/ui.js`, `src/ui2.js`, `src/style.css` HUD, menus, trade / Vu / pass screens
+- `src/features.js` trade, disasters, daily rewards, Mayor's Pass, item drops
+- `src/fx.js` disaster effects, damage, port ship and airport plane
+- `src/missions.js` roam missions
+- `tools/*.py` Blender scripts that generate `public/models/*.glb`
 
 Debug hook: `window.__sim` exposes game state and a `step(dt)` function.
 

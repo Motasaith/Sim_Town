@@ -280,6 +280,7 @@ STORE = {
     "farm": (0x7cc267, 0x3e8f2c, "FARMER'S MARKET"), "fash": (0xf0a6c8, 0xd6528e, "FASHION"),
     "furn": (0xc89870, 0x8a5a33, "FURNITURE"), "appl": (0x8fbfe8, 0x2f6fb5, "HOME APPLIANCES"),
     "donu": (0xf6c9d8, 0xe0489a, "DONUT SHOP"),
+    "gard": (0xc8e6a0, 0x3e8f2c, "GARDENING"), "fast": (0xffe08a, 0xe8452a, "FAST FOOD"),
 }
 
 
@@ -336,6 +337,20 @@ def store(key):
         for i in range(2):
             box("sofa", (1.8, 0.8, 0.5), (-7 + i * 2.2, -4.7, 0.5), mat("sofa", 0x8a5a33, 0.9), bevel=0.1)
             box("sofab", (1.8, 0.2, 0.6), (-7 + i * 2.2, -5.0, 0.95), mat("sofa", 0x8a5a33, 0.9), bevel=0.05)
+    if key == "gard":
+        for i in range(3):
+            cyl("pot", 0.45, 0.6, (-7 + i * 1.3, -4.8, 0.2), mat("pot", 0xb8603a, 0.8), 12, r2=0.55)
+            sphere("shrub", 0.55, (-7 + i * 1.3, -4.8, 1.2), mat("shrubg", 0x4f9d3d, 0.9))
+        cyl("gnome", 0.25, 0.6, (5.8, -4.9, 0.2), mat("gnomeb", 0x2f6fb5, 0.7), 10, r2=0.2)
+        cyl("gnomehat", 0.22, 0.5, (5.8, -4.9, 1.0), mat("gnomer", 0xd8332a, 0.6), 10, r2=0.0)
+    if key == "fast":
+        cyl("sodacup", 1.1, 2.6, (5.5, -2, 7.4), mat("cup", 0xe8452a, 0.5), 20, r2=1.3)
+        cyl("lid", 1.35, 0.25, (5.5, -2, 10.0), M["white"], 20)
+        cyl("straw", 0.12, 1.8, (5.9, -2, 10.2), mat("strawc", 0xffd25a, 0.5), 8, rot=(0, 0.3, 0))
+        for i in range(2):
+            box("ftable", (1.2, 1.2, 0.08), (-7 + i * 1.8, -4.8, 1.0), M["white"])
+            cyl("fleg", 0.06, 0.8, (-7 + i * 1.8, -4.8, 0.2), M["steel"], 8)
+            cyl("umb", 1.2, 0.4, (-7 + i * 1.8, -4.8, 2.4), mat("umbr", 0xe8452a, 0.6), 12, r2=0.05)
     if key == "appl":
         for i in range(3):
             box("fridge", (0.8, 0.8, 1.9), (-7 + i * 1.0, -4.6, 1.2), M["steel"], bevel=0.05)

@@ -2,6 +2,7 @@
 import {
   MAP, PARCEL, PARCELS, CATALOG, RAW, GOODS, ITEMS, STORE_ITEMS, HOUSE_POP, HOUSE_LVL_REQ,
   upgradeCost, upgradeTime, upgradeSimoleons, BUILD_TIME, xpForLevel, houseCost, parcelCost, TAX_CYCLE, TAX_PER_POP, NEEDS,
+  SPECIAL, SPECIAL_CASH, SPEC_CAP, parcelItems, storageItems,
 } from './data.js';
 import { mulberry32 } from './util.js';
 
@@ -42,6 +43,7 @@ function blank() {
     roads: [], buildings: [], nextId: 1, orders: [], orderSeq: 1,
     goal: 0, settings: { quality: 'high', speed: 1, dayCycle: true, sound: true },
     realTime: Date.now(), stats: { collected: 0, built: 0 },
+    special: { camera: 1, lock: 1, bars: 1, dozer: 1, roller: 1, excav: 1 }, vu: 0,
   };
 }
 
@@ -109,6 +111,10 @@ export function canPlace(type, x, z, rot, ignoreId = 0) {
   if (!footprintFree(type, x, z, rot, ignoreId)) return { ok: false, why: 'Tile is blocked or locked' };
   const d = CATALOG[type];
   if (d.cat !== 'park' && !roadAdjacent(type, x, z, rot)) return { ok: false, why: 'Needs a road next to it' };
+  if (d.edge) {
+    const [w, h] = rot % 2 ? [d.d, d.w] : [d.w, d.d];
+    if (!(x === 0 || z === 0 || x + w === MAP || z + h === MAP)) return { ok: false, why: 'Must touch the coast (map edge)' };
+  }
   return { ok: true };
 }
 export function cost(type) {
@@ -130,6 +136,7 @@ function createBuilding(type, x, z, rot, instant = false) {
 export function place(type, x, z, rot) {
   const d = CATALOG[type];
   if (S.level < d.lvl) return fail(`Reach level ${d.lvl} to unlock the ${d.n}.`);
+  if (d.unique && S.buildings.some((b) => b.type === type)) return fail(`You already have a ${d.n}.`);
   const c = cost(type);
   if (S.sim < c) return fail('Not enough Simoleons.');
   const ok = canPlace(type, x, z, rot);
@@ -170,17 +177,31 @@ export function removeRoad(x, z) {
 }
 export function roadsChanged() { emit('changed'); recalc(); }
 
-export function unlockParcel(px, pz) {
+export function unlockParcel(px, pz, useCash = false) {
   if (isParcelOpen(px, pz)) return false;
   const adj = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => isParcelOpen(px + a, pz + b));
   if (!adj) return fail('Expand next to land you already own.');
-  const c = parcelCost(S.parcels.length - 5);
-  if (S.sim < c) return fail('Not enough Simoleons.');
-  S.sim -= c; S.parcels.push(px + ',' + pz);
+  const req = nextParcelItems();
+  if (!paySpecial(req, useCash)) return false;
+  S.parcels.push(px + ',' + pz);
   emit('parcels'); emit('changed'); toast('New land purchased!'); addXp(25);
   return true;
 }
 export const nextParcelCost = () => parcelCost(S.parcels.length - 5);
+export const nextParcelItems = () => parcelItems(S.parcels.length - 5);
+
+// -------------------------------------------------------------------- special items
+export const spec = (k) => S.special[k] || 0;
+export function addSpecial(k, n = 1) { S.special[k] = spec(k) + n; emit('special', k); }
+export function missingCash(req) { let m = 0; for (const [k, v] of Object.entries(req)) m += Math.max(0, v - spec(k)); return m * SPECIAL_CASH; }
+export function paySpecial(req, useCash) {
+  const cash = missingCash(req);
+  if (cash > 0 && !useCash) return fail('You are missing expansion items.');
+  if (cash > S.cash) return fail('Not enough SimCash.');
+  S.cash -= cash;
+  for (const [k, v] of Object.entries(req)) S.special[k] = Math.max(0, spec(k) - v);
+  return true;
+}
 
 // -------------------------------------------------------------------- inventory
 export const used = () => Object.values(S.items).reduce((a, b) => a + b, 0);
@@ -196,10 +217,10 @@ export function takeItems(req) {
   return true;
 }
 export function hasItems(req) { return Object.entries(req).every(([k, v]) => have(k) >= v); }
-export const capCost = () => Math.round(400 * Math.pow(1.4, (S.cap - 120) / 30));
-export function expandStorage() {
-  const c = capCost(); if (S.sim < c) return fail('Not enough Simoleons.');
-  S.sim -= c; S.cap += 30; toast('Warehouse expanded (+30)'); return true;
+export const capItems = () => storageItems(S.cap);
+export function expandStorage(useCash = false) {
+  if (!paySpecial(capItems(), useCash)) return false;
+  S.cap += 30; toast('Warehouse expanded (+30)'); emit('changed'); return true;
 }
 export function sellItem(id, n = 1) {
   n = Math.min(n, have(id)); if (!n) return;
@@ -262,7 +283,7 @@ export function skip(bid) {
 
 // -------------------------------------------------------------------- collecting
 export function collect(bid) {
-  const b = view.byId.get(bid); if (!b || b.st === 'build') return null;
+  const b = view.byId.get(bid); if (!b || b.st === 'build' || b.dmg) return null;
   const res = { coins: 0, items: [] };
   if (b.coins > 0) {
     res.coins = b.coins; S.sim += b.coins; S.stats.collected += b.coins; addXp(Math.max(1, Math.round(b.coins / 25)));
@@ -281,7 +302,7 @@ export function collectAll() {
   for (const b of S.buildings) { const r = collect(b.id); if (r && (r.coins || r.items.length)) n++; }
   return n;
 }
-export const hasBubble = (b) => b.st !== 'build' && (b.coins > 0 || b.out.length > 0);
+export const hasBubble = (b) => b.st !== 'build' && !b.dmg && (b.coins > 0 || b.out.length > 0);
 
 // -------------------------------------------------------------------- xp
 export function addXp(n) {
@@ -326,7 +347,7 @@ export function refillOrders() { while (S.orders.length < 5) S.orders.push(genOr
 export function completeOrder(i) {
   const o = S.orders[i]; if (!o) return false;
   if (!hasItems(o.items)) return fail('You do not have the items for this order.');
-  takeItems(o.items); S.sim += o.sim; S.cash += o.cash; addXp(o.xp);
+  takeItems(o.items); S.sim += o.sim; S.cash += o.cash; addXp(o.xp); emit('orderDone', o);
   S.orders[i] = genOrder(); S.stats.orders = (S.stats.orders || 0) + 1; toast(`Order delivered! +${o.sim} §`); emit('orders'); return true;
 }
 export function rerollOrder(i) { S.orders[i] = genOrder(); emit('orders'); }
@@ -335,11 +356,14 @@ export function rerollOrder(i) { S.orders[i] = genOrder(); emit('orders'); }
 export function recalc() {
   const st = view.stats;
   st.supply = { power: 0, water: 0, sewage: 0, waste: 0 }; st.demand = { power: 0, water: 0, sewage: 0, waste: 0 };
-  const houses = [], svcs = [], parks = [], dirty = [];
+  const houses = [], svcs = [], parks = [], dirty = [], specs = [];
   let pop = 0;
   for (const b of S.buildings) {
     if (b.st === 'build') continue;
     const d = CATALOG[b.type];
+    if (d.kind === 'house' && b.dmg) { b.pop = 0; b.happy = 0.05; continue; }
+    if (b.dmg) continue;
+    if (d.kind === 'spec') specs.push(b);
     if (d.kind === 'house') { houses.push(b); const p = HOUSE_POP[b.lvl - 1]; pop += p; b.pop = p; st.demand.power += p / 4; st.demand.water += p / 4; st.demand.sewage += p / 5; st.demand.waste += p / 6; }
     if (d.power) st.supply.power += d.power; if (d.water) st.supply.water += d.water;
     if (d.sewage) st.supply.sewage += d.sewage; if (d.waste) st.supply.waste += d.waste;
@@ -347,7 +371,6 @@ export function recalc() {
     if (d.joy) parks.push(b);
     if (d.pollute) dirty.push(b);
   }
-  st.pop = pop;
   st.sat = {};
   for (const k of ['power', 'water', 'sewage', 'waste']) st.sat[k] = st.demand[k] <= 0 ? 1 : Math.min(1, st.supply[k] / st.demand[k]);
   let totH = 0;
@@ -369,18 +392,27 @@ export function recalc() {
       if (dist < 8) pol += d.pollute * (1 - dist / 8) * 0.12;
     }
     joy = Math.min(joy, 0.25); pol = Math.min(pol, 0.22);
+    const boost = {};
+    for (const p of specs) {
+      const d = CATALOG[p.type], [px, pz] = centerTile(p);
+      if (Math.hypot(px - hx, pz - hz) <= d.r) boost[d.spec] = Math.min(SPEC_CAP, (boost[d.spec] || 0) + d.boost);
+    }
+    h.boost = boost;
+    const bsum = Object.values(boost).reduce((a, v) => a + v, 0);
+    if (bsum > 0) { const extra = Math.round(h.pop * bsum); h.pop += extra; pop += extra; }
     const happy = 0.22 + 0.15 * need.power + 0.15 * need.water + 0.07 * need.sewage + 0.06 * need.waste
       + 0.07 * need.fire + 0.07 * need.police + 0.07 * need.health + 0.06 * need.edu + joy - pol;
     h.need = need; h.happy = Math.max(0.05, Math.min(1, happy)); h.joy = joy; h.pol = pol;
     totH += h.happy;
   }
   st.happy = houses.length ? totH / houses.length : 0.5;
+  st.pop = pop;
   st.used = used();
 }
 
 export function incomeFor(b) {
   const d = CATALOG[b.type];
-  if (d.kind === 'house') return Math.max(1, Math.round(HOUSE_POP[b.lvl - 1] * TAX_PER_POP * (0.4 + 0.9 * (b.happy ?? 0.5))));
+  if (d.kind === 'house') return Math.max(1, Math.round((b.pop || HOUSE_POP[b.lvl - 1]) * TAX_PER_POP * (0.4 + 0.9 * (b.happy ?? 0.5))));
   if (d.kind === 'land') return Math.round(d.tour * (0.6 + view.stats.happy));
   return 0;
 }
@@ -399,10 +431,11 @@ export function tick(dt) {
       b.st = 'done'; b.nextCoin = S.gt + TAX_CYCLE * 0.6; changed = true;
       emit('done', b);
     }
+    if (b.dmg) continue;
     if (b.st === 'done' || b.st === 'up') {
       if (!b.job && b.queue.length && b.st === 'done') b.job = { item: b.queue[0], end: S.gt + itemTime(b.queue[0]) };
       if (b.job && S.gt >= b.job.end) {
-        b.out.push(b.job.item); b.queue.shift(); b.job = null; emit('prod', b);
+        b.out.push(b.job.item); emit('made', b.job.item); b.queue.shift(); b.job = null; emit('prod', b);
         if (b.queue.length) b.job = { item: b.queue[0], end: S.gt + itemTime(b.queue[0]) };
       }
       if ((d.kind === 'house' || d.kind === 'land') && b.st === 'done' && b.coins === 0 && S.gt >= b.nextCoin) {
@@ -425,6 +458,11 @@ export const GOALS = [
   { t: 'Deliver a Trade order', ok: () => (S.stats.orders || 0) >= 1, sim: 400, xp: 40 },
   { t: 'Try Roam mode! Press the Roam button', ok: () => (S.stats.roams || 0) >= 1, sim: 500, xp: 50, cash: 5 },
   { t: 'Reach population 100', ok: () => view.stats.pop >= 100, sim: 1000, xp: 80, cash: 5 },
+  { t: 'Finish a Roam mission (walk into a glowing marker)', ok: () => (S.stats.missions || 0) >= 1, sim: 800, xp: 60, cash: 3 },
+  { t: 'Build the Global Trade HQ (level 6)', ok: () => S.buildings.some((b) => b.type === 'thq' && b.st === 'done'), sim: 900, xp: 70 },
+  { t: 'Sell an item from your Trade HQ market stall', ok: () => (S.stats.stallSold || 0) >= 1, sim: 900, xp: 70, cash: 3 },
+  { t: 'Build the Vu Tower and repair after a disaster', ok: () => (S.stats.repairs || 0) >= 1, sim: 2000, xp: 120, cash: 5 },
+  { t: 'Build a specialization building (Specialize tab)', ok: () => S.buildings.some((b) => CATALOG[b.type].kind === 'spec' && b.st === 'done'), sim: 3000, xp: 150, cash: 5 },
 ];
 function checkGoal() {
   const g = GOALS[S.goal]; if (!g) return;
@@ -443,6 +481,7 @@ export function load() {
   try {
     const d = JSON.parse(raw);
     S = { ...blank(), ...d, settings: { ...blank().settings, ...(d.settings || {}) }, stats: { ...blank().stats, ...(d.stats || {}) } };
+    if (!d.special) S.special = { camera: 3, lock: 3, bars: 3, dozer: 3, roller: 3, excav: 3 };
     rebuildView();
     const away = Math.min(3600, (Date.now() - (S.realTime || Date.now())) / 1000);
     if (away > 5) { for (let k = 0; k < 8; k++) tick(away / 8 / S.settings.speed); emit('toast', `Welcome back! ${Math.round(away / 60)} min of progress applied.`); }

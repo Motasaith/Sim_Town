@@ -199,3 +199,8 @@ body.roam #bubbles .bub.chip { display: none !important; }
 #mBanner b { display: block; font-size: 40px; letter-spacing: 1px; }
 #mBanner small { display: block; font-size: 20px; color: #fff; font-weight: 600; margin-top: 4px; }
 @media (hover: none) { #mCancel { display: block; pointer-events: auto; margin-top: 6px; } }
+
+/* ---- BuildIt systems */
+.rb.glow { animation: glow 1.2s ease-in-out infinite; }
+@keyframes glow { 50% { box-shadow: 0 0 0 4px #ffd24a, 0 0 18px #ffd24a; transform: scale(1.08); } }
+.bad { color: #d6402f; }

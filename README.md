@@ -45,6 +45,18 @@ that boost the population of nearby homes (capped per category).
 Cameras, Locks and Bars. They drop from taxes, orders and missions, and missing ones can be bought with SimCash.
 **Daily rewards** (7-day streak) and the **Mayor's Pass** (tasks give points, 25 reward tiers) are in the top bar.
 
+**Production slots:** factories run all their slots at the same time (3, up to 6); stores make one item at a
+time from a queue (4, up to 9). Extra slots cost Simoleons or SimCash.
+
+**Contest of Mayors** (🏆, level 5+): a 2-day contest against 9 AI mayors. Take one timed task at a time
+(12 per contest) to earn points. Prizes by rank; the top 3 move up a league (Bronze to Legends), the bottom 2 move down.
+
+**City profile** (🏛️): rename your city, see its stats and claim 13 achievements with 5 tiers each.
+
+**Weather and music:** clear, cloudy, rain and thunderstorms (snow in winter), with darker skies, lightning, rain
+sound and generated background music that changes at night. All can be switched off in Settings.
+Test link: `?weather=rain`, `storm`, `snow` or `cloudy`.
+
 ## Roam mode
 
 Press **Roam**, choose one of 8 characters. WASD, Shift to run, Space to jump, mouse to look
@@ -68,6 +80,8 @@ Touch controls (joystick and look pad) appear on touch devices.
 - `src/features.js` trade, disasters, daily rewards, Mayor's Pass, item drops
 - `src/fx.js` disaster effects, damage, port ship and airport plane
 - `src/missions.js` roam missions
+- `src/extras.js`, `src/ui3.js` Contest of Mayors, achievements, city profile, weather state
+- `src/weather.js`, `src/music.js` rain / snow / lightning visuals, generated music and rain sound
 - `tools/*.py` Blender scripts that generate `public/models/*.glb`
 
 Debug hook: `window.__sim` exposes game state and a `step(dt)` function.

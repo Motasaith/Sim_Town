@@ -41,7 +41,7 @@ function blank() {
     items: { nails: 6, planks: 6, metal: 8, wood: 6 }, cap: 120,
     parcels: ['2,2', '1,2', '3,2', '2,1', '2,3'],
     roads: [], buildings: [], nextId: 1, orders: [], orderSeq: 1,
-    goal: 0, settings: { quality: 'high', speed: 1, dayCycle: true, sound: true },
+    goal: 0, settings: { quality: 'high', speed: 1, dayCycle: true, sound: true, music: true, weather: true },
     realTime: Date.now(), stats: { collected: 0, built: 0 },
     special: { camera: 1, lock: 1, bars: 1, dozer: 1, roller: 1, excav: 1 }, vu: 0,
   };
@@ -230,6 +230,41 @@ export function sellItem(id, n = 1) {
 
 // -------------------------------------------------------------------- production
 export const QUEUE_MAX = 4;
+// Factories run every slot at once; stores make one item at a time from a queue. Both can buy extra slots.
+export const SLOT_BASE = { factory: 3, store: 4 };
+export const SLOT_MAX = { factory: 6, store: 9 };
+export const slotsFor = (b) => b.slots || SLOT_BASE[CATALOG[b.type].kind] || QUEUE_MAX;
+export const parallelFor = (b) => (CATALOG[b.type].kind === 'factory' ? slotsFor(b) : 1);
+export function slotCost(b) {
+  const k = CATALOG[b.type].kind, n = slotsFor(b) - SLOT_BASE[k];
+  return k === 'factory' ? { sim: Math.round(1500 * Math.pow(2.2, n) / 50) * 50, cash: 8 + n * 6 } : { sim: Math.round(1200 * Math.pow(2, n) / 50) * 50, cash: 6 + n * 4 };
+}
+export function addProdSlot(bid, useCash = false) {
+  const b = view.byId.get(bid); if (!b) return false;
+  const k = CATALOG[b.type].kind; if (!SLOT_MAX[k]) return false;
+  if (slotsFor(b) >= SLOT_MAX[k]) return fail('All slots unlocked.');
+  const c = slotCost(b);
+  if (useCash) { if (S.cash < c.cash) return fail('Not enough SimCash.'); S.cash -= c.cash; }
+  else { if (S.sim < c.sim) return fail('Not enough Simoleons.'); S.sim -= c.sim; }
+  b.slots = slotsFor(b) + 1; S.stats.slots = (S.stats.slots || 0) + 1;
+  toast(k === 'factory' ? 'New factory slot: one more item made at the same time.' : 'New store slot unlocked.');
+  emit('prod', b); emit('slot', b); return true;
+}
+function runProduction(b) {
+  if (!b.jobs) b.jobs = b.job ? [b.job] : [];
+  for (let i = 0; i < b.jobs.length; i++) {
+    const j = b.jobs[i];
+    if (S.gt < j.end) continue;
+    b.out.push(j.item); S.stats.made = (S.stats.made || 0) + 1; emit('made', j.item);
+    const qi = b.queue.indexOf(j.item); if (qi >= 0) b.queue.splice(qi, 1);
+    b.jobs.splice(i, 1); i--; emit('prod', b);
+  }
+  if (b.st === 'done') {
+    const par = parallelFor(b);
+    while (b.jobs.length < par && b.jobs.length < b.queue.length) { const it = b.queue[b.jobs.length]; b.jobs.push({ item: it, end: S.gt + itemTime(it) }); }
+  }
+  b.job = b.jobs[0] || null;
+}
 export function itemsFor(b) {
   const d = CATALOG[b.type];
   if (d.kind === 'factory') return [d.makes];
@@ -239,7 +274,7 @@ export function itemsFor(b) {
 export function itemTime(id) { return ITEMS[id].t; }
 export function queueItem(bid, item) {
   const b = view.byId.get(bid); if (!b || b.st !== 'done') return false;
-  if (b.queue.length >= QUEUE_MAX) return fail('Production queue is full.');
+  if (b.queue.length >= slotsFor(b)) return fail('All production slots are busy.');
   const it = ITEMS[item];
   if (!it.raw) {
     if (!hasItems(it.need)) return fail('You are missing materials.');
@@ -250,7 +285,9 @@ export function queueItem(bid, item) {
 export function cancelQueue(bid, i) {
   const b = view.byId.get(bid); if (!b) return;
   const item = b.queue[i]; if (!item) return;
-  if (i === 0 && b.job) b.job = null;
+  if (b.jobs && i < b.jobs.length) b.jobs.splice(i, 1);
+  else if (!b.jobs && i === 0) b.job = null;
+  b.job = b.jobs ? b.jobs[0] || null : b.job;
   b.queue.splice(i, 1);
   const it = ITEMS[item];
   if (!it.raw) for (const [k, v] of Object.entries(it.need)) addItem(k, v);
@@ -433,11 +470,7 @@ export function tick(dt) {
     }
     if (b.dmg) continue;
     if (b.st === 'done' || b.st === 'up') {
-      if (!b.job && b.queue.length && b.st === 'done') b.job = { item: b.queue[0], end: S.gt + itemTime(b.queue[0]) };
-      if (b.job && S.gt >= b.job.end) {
-        b.out.push(b.job.item); emit('made', b.job.item); b.queue.shift(); b.job = null; emit('prod', b);
-        if (b.queue.length) b.job = { item: b.queue[0], end: S.gt + itemTime(b.queue[0]) };
-      }
+      if (b.queue.length || b.job || (b.jobs && b.jobs.length)) runProduction(b);
       if ((d.kind === 'house' || d.kind === 'land') && b.st === 'done' && b.coins === 0 && S.gt >= b.nextCoin) {
         b.coins = incomeFor(b); emit('bubble', b);
       }
@@ -463,6 +496,9 @@ export const GOALS = [
   { t: 'Sell an item from your Trade HQ market stall', ok: () => (S.stats.stallSold || 0) >= 1, sim: 900, xp: 70, cash: 3 },
   { t: 'Build the Vu Tower and repair after a disaster', ok: () => (S.stats.repairs || 0) >= 1, sim: 2000, xp: 120, cash: 5 },
   { t: 'Build a specialization building (Specialize tab)', ok: () => S.buildings.some((b) => CATALOG[b.type].kind === 'spec' && b.st === 'done'), sim: 3000, xp: 150, cash: 5 },
+  { t: 'Buy an extra production slot for a factory or store', ok: () => (S.stats.slots || 0) >= 1, sim: 1500, xp: 80 },
+  { t: 'Finish a Contest of Mayors task (🏆 in the top bar)', ok: () => (S.stats.contestTasks || 0) >= 1, sim: 2000, xp: 100, cash: 5 },
+  { t: 'Claim an achievement in your City profile (🏛️)', ok: () => (S.stats.achClaimed || 0) >= 1, sim: 1500, xp: 80 },
 ];
 function checkGoal() {
   const g = GOALS[S.goal]; if (!g) return;

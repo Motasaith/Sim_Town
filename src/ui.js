@@ -12,6 +12,8 @@ import { gfx, setQuality, applyTime } from './gfx.js';
 import { fmt, fmtTime } from './util.js';
 import { traffic } from './traffic.js';
 import * as UI2 from './ui2.js';
+import * as UI3 from './ui3.js';
+import * as X from './extras.js';
 import * as F from './features.js';
 import { SPECIAL } from './data.js';
 
@@ -37,6 +39,11 @@ export function initUI() {
   $('roamExit').onclick = () => Roam.stop();
   $('btnDaily').onclick = () => openModal('daily');
   $('btnPass').onclick = () => openModal('pass');
+  $('btnCity').onclick = () => openModal('city');
+  $('btnContest').onclick = () => openModal('contest');
+  on('contest', () => { if (modalKind === 'contest') renderModal(); });
+  on('ach', () => { if (modalKind === 'city' && !document.activeElement?.dataset?.hasOwnProperty('cityname')) renderModal(); });
+  on('weather', (k) => { if (k !== 'clear' && k !== 'cloudy' && S.settings.weather !== false) toast(`${X.WEATHER[k].i} ${X.WEATHER[k].n} rolling in`); });
   UI2.setApi({ openModal, focusDisaster: () => { select(0); } });
   on('market', () => { if (['market', 'depot', 'vushop', 'daily', 'pass', 'storage'].includes(modalKind)) renderModal(); $('card')._h = ''; });
   on('pass', () => { if (modalKind === 'pass') renderModal(); });
@@ -77,14 +84,14 @@ export function initUI() {
 }
 
 // ------------------------------------------------------------------ top bar / HUD
-let accum = 0;
+let accum = 0, contestT = 0;
 export function updateUI(dt) {
   accum += dt;
   if (accum < 0.25) return;
   accum = 0;
   updateTop();
   if (city.selected) renderCard();
-  if (modalKind === 'orders' || modalKind === 'storage') { /* re-render lazily on events */ }
+  if (modalKind === 'contest') { contestT += 0.25; if (contestT >= 1) { contestT = 0; renderModal(); } }
   const g = G.GOALS[S.goal];
   const el = $('goal');
   if (g && !document.body.classList.contains('roam')) { el.style.display = 'block'; el.innerHTML = `🎯 ${g.t}<small>Reward: ${g.sim} § · ${g.xp} XP${g.cash ? ' · ' + g.cash + ' 💎' : ''}</small>`; } else el.style.display = 'none';
@@ -98,7 +105,8 @@ function updateTop() {
   $('vHappy').textContent = Math.round(view.stats.happy * 100) + '%';
   $('vStore').textContent = `${G.used()}/${S.cap}`;
   $('btnSpeed').textContent = `⏩ ×${S.settings.speed}`;
-  $('btnClock').textContent = S.settings.dayCycle ? (gfx.night > 0.5 ? '🌙' : '☀️') : '⏸️';
+  const wk = X.weatherNow(), wi = wk === 'clear' ? '' : X.WEATHER[wk].i;
+  $('btnClock').textContent = (S.settings.dayCycle ? (gfx.night > 0.5 ? '🌙' : '☀️') : '⏸️') + wi;
   const st = view.stats.sat; const meters = [['⚡', 'power'], ['💧', 'water'], ['🚽', 'sewage'], ['🗑️', 'waste']];
   $('meters').innerHTML = meters.map(([i, k]) => {
     const v = st[k] ?? 1, col = v >= 0.99 ? '#4cc35a' : v > 0.6 ? '#f2a31a' : '#e8584b';
@@ -109,6 +117,8 @@ function updateTop() {
   $('btnBuild').classList.toggle('on', $('drawer').classList.contains('open'));
   $('btnDaily').classList.toggle('glow', F.dailyReady());
   $('btnPass').classList.toggle('glow', S.pass && S.pass.claimed < F.passTier());
+  $('btnContest').classList.toggle('glow', X.contestAttention());
+  $('btnCity').classList.toggle('glow', X.achAttention());
   const done = S.orders.filter((o) => G.hasItems(o.items)).length; const ob = $('ordBadge'); ob.style.display = done ? 'flex' : 'none'; ob.textContent = done;
 }
 
@@ -201,13 +211,14 @@ function renderCard() {
       h += `<div class="btns"><button class="btn green ${S.level < lvReq ? 'off' : ''}" data-a="upgrade">⬆ Upgrade</button></div>`;
     } else h += `<div class="sub">Maximum level reached.</div>`;
   } else if (d.kind === 'factory' || d.kind === 'store') {
-    const slots = [];
-    for (let i = 0; i < G.QUEUE_MAX; i++) {
-      const it = b.queue[i];
-      if (it) { const t = i === 0 && b.job ? fmtTime((b.job.end - S.gt) / S.settings.speed) : ''; slots.push(`<div class="qslot ${i === 0 ? 'act' : ''}" data-a="cancel" data-i="${i}" title="Tap to cancel">${ITEMS[it].i}${t ? `<small>${t}</small>` : ''}</div>`); }
+    const slots = [], n = G.slotsFor(b), jobs = b.jobs || (b.job ? [b.job] : []), fac = d.kind === 'factory';
+    for (let i = 0; i < n; i++) {
+      const it = b.queue[i], run = i < jobs.length;
+      if (it) { const t = run ? fmtTime((jobs[i].end - S.gt) / S.settings.speed) : ''; slots.push(`<div class="qslot ${run ? 'act' : ''}" data-a="cancel" data-i="${i}" title="Tap to cancel">${ITEMS[it].i}${t ? `<small>${t}</small>` : ''}</div>`); }
       else slots.push(`<div class="qslot"></div>`);
     }
-    h += `<div class="row"><b>Production queue</b></div><div>${slots.join('')}</div>`;
+    h += `<div class="row"><b>${fac ? 'Production slots' : 'Production queue'}</b><span>${n} / ${G.SLOT_MAX[d.kind]}</span></div><div class="sub">${fac ? 'All slots work at the same time.' : 'Makes one item at a time, in order.'}</div><div>${slots.join('')}</div>`;
+    if (n < G.SLOT_MAX[d.kind]) { const c = G.slotCost(b); h += `<div class="btns"><button class="btn ${S.sim >= c.sim ? '' : 'off'}" data-a="slot">＋ Slot ${fmt(c.sim)} §</button><button class="btn gold ${S.cash >= c.cash ? '' : 'off'}" data-a="slotcash">＋ Slot ${c.cash} 💎</button></div>`; }
     if (b.out.length) h += `<div class="btns"><button class="btn gold" data-a="collect">Collect ${b.out.map((i) => ITEMS[i].i).join('')}</button></div>`;
     h += `<hr/>`;
     for (const id of G.itemsFor(b)) {
@@ -239,6 +250,8 @@ function onCardClick(e) {
   if (a === 'skip') G.skip(id);
   if (a === 'prod') G.queueItem(id, t.dataset.i);
   if (a === 'cancel') G.cancelQueue(id, +t.dataset.i);
+  if (a === 'slot') G.addProdSlot(id, false);
+  if (a === 'slotcash') G.addProdSlot(id, true);
   if (a === 'move') { if (Roam.roam.active) { G.toast('Go back to the builder to move buildings.'); return; } setTool('move', { moveId: id }); }
   if (a === 'sell') { const b = view.byId.get(id); confirmDialog(`Sell ${CATALOG[b.type].n} for ${Math.round(G.cost(b.type) * 0.4)} §?`, () => G.sell(id)); }
   $('card')._h = ''; renderCard();
@@ -257,7 +270,7 @@ function confirmDialog(msg, ok) {
 }
 function renderModal() {
   const box = $('modalBox'); let h = `<button class="mx" data-m="close">✖</button>`;
-  const x = UI2.modalHtml(modalKind);
+  const x = UI2.modalHtml(modalKind) ?? UI3.modalHtml(modalKind);
   if (x !== null) h += x;
   else if (modalKind === 'storage') {
     const req = G.capItems();
@@ -281,6 +294,9 @@ function renderModal() {
       <div class="set"><span>Game speed</span><select data-s="speed"><option value="1">×1</option><option value="3">×3</option><option value="10">×10 (fast)</option></select></div>
       <div class="set"><span>Time of day</span><input type="range" min="0" max="1" step="0.01" value="${S.tod}" data-s="tod"/></div>
       <div class="set"><span>Day / night cycle</span><input type="checkbox" data-s="dayCycle" ${S.settings.dayCycle ? 'checked' : ''}/></div>
+      <div class="set"><span>Music</span><input type="checkbox" data-s="music" ${S.settings.music !== false ? 'checked' : ''}/></div>
+      <div class="set"><span>Sound effects</span><input type="checkbox" data-s="sound" ${S.settings.sound !== false ? 'checked' : ''}/></div>
+      <div class="set"><span>Weather (rain, storms, winter snow)</span><input type="checkbox" data-s="weather" ${S.settings.weather !== false ? 'checked' : ''}/></div>
       <div class="set"><span>Ambient traffic and people</span><input type="checkbox" data-s="traffic" ${traffic.enabled ? 'checked' : ''}/></div>
       <div class="set"><span>Cheat: +10,000 §</span><button class="btn gold" data-m="cheat">Add</button></div>
       <div class="set"><span>Save now</span><button class="btn" data-m="save">Save</button></div>
@@ -288,6 +304,8 @@ function renderModal() {
       <p style="color:#5a6b7c;font-size:13px;margin-top:12px"><b>Controls.</b> Builder: drag to pan, wheel/pinch to zoom, right-drag or Q/E to rotate, R to rotate a ghost. Roam: WASD, Shift, Space, mouse, E to drive, F to inspect, B to go back.</p>`;
   }
   box.innerHTML = h;
+  const cn = box.querySelector('[data-cityname]');
+  if (cn) { cn.addEventListener('change', (e) => X.setCityName(e.target.value)); cn.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); }); }
   if (modalKind === 'settings') {
     box.querySelector('[data-s=quality]').value = gfx.quality; box.querySelector('[data-s=speed]').value = String(S.settings.speed);
     box.querySelectorAll('[data-s]').forEach((el) => el.addEventListener('input', onSetting));
@@ -300,6 +318,7 @@ function onSetting(e) {
   if (k === 'tod') { S.tod = +v; S.settings.dayCycle = false; }
   if (k === 'dayCycle') S.settings.dayCycle = v;
   if (k === 'traffic') traffic.enabled = v;
+  if (k === 'music' || k === 'sound' || k === 'weather') { S.settings[k] = v; emit('settings', k); }
   updateTop();
 }
 function onModalClick(e) {
@@ -307,6 +326,7 @@ function onModalClick(e) {
   const m = t.dataset.m;
   if (m === 'close') { closeModal(); return; }
   if (m.startsWith('f:')) { if (!UI2.modalAction(m, t)) renderModal(); return; }
+  if (m.startsWith('x:')) { if (!UI3.modalAction(m, t)) renderModal(); return; }
   if (['market', 'depot', 'vushop', 'daily', 'pass'].includes(m)) { openModal(m); return; }
   if (m === 'yes') { const cb = confirmCb; closeModal(); cb && cb(); return; }
   if (m === 'expand') { askExpand('storage', G.capItems, (cash) => G.expandStorage(cash), 'storage'); return; }

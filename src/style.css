@@ -204,3 +204,19 @@ body.roam #bubbles .bub.chip { display: none !important; }
 .rb.glow { animation: glow 1.2s ease-in-out infinite; }
 @keyframes glow { 50% { box-shadow: 0 0 0 4px #ffd24a, 0 0 18px #ffd24a; transform: scale(1.08); } }
 .bad { color: #d6402f; }
+
+/* ---- contest of mayors / city profile */
+.board { display: flex; flex-direction: column; gap: 3px; }
+.brow { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; padding: 5px 10px; border-radius: 10px; background: #f1f5f9; font-size: 15px; }
+.brow i { font-style: normal; font-weight: 600; }
+.brow.up { border-left: 4px solid #4cc35a; }
+.brow.down { border-left: 4px solid #e8584b; }
+.brow.me { background: #fff4d1; font-weight: 700; box-shadow: inset 0 0 0 2px #e3b84a; }
+.cres { text-align: center; padding: 10px; margin: 8px 0; border-radius: 14px; background: linear-gradient(#fff8e1, #ffeeb8); display: flex; flex-direction: column; gap: 4px; font-size: 16px; }
+.cres b { font-size: 22px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 12px; }
+.stats div { display: flex; justify-content: space-between; padding: 4px 8px; border-radius: 8px; background: #f1f5f9; font-size: 14px; }
+.cityname { font: inherit; font-size: 22px; font-weight: 700; border: 2px dashed transparent; border-radius: 10px; padding: 2px 8px; width: min(320px, 70vw); background: transparent; color: inherit; }
+.cityname:hover, .cityname:focus { border-color: #9ab; outline: none; background: #fff; }
+.order.ach.ready { box-shadow: inset 0 0 0 2px #e3b84a; background: #fffbea; }
+.stars { color: #e3b84a; letter-spacing: 1px; font-size: 14px; }

@@ -105,7 +105,7 @@ function crateFor() { const pool = G.unlockedItems(); const item = pick(pool); r
 export function fillCrate(i) {
   const sh = S.ship, c = sh.crates[i]; if (!c || c.done || sh.st !== 'docked') return;
   if (!G.takeItems({ [c.item]: c.n })) return G.toast(`You need ${c.n} ${ITEMS[c.item].n}.`);
-  c.done = true; G.addXp(4); bump('crate');
+  c.done = true; G.addXp(4); bump('crate'); emit('crate');
   if (sh.crates.every((q) => q.done)) {
     const v = sh.crates.reduce((s, q) => s + ITEMS[q.item].price * q.n, 0);
     const sim = Math.round(v * 2.2 + 200), xp = Math.round(30 + v / 5);
@@ -171,7 +171,7 @@ function applyDamage(p) {
     const need = {};
     for (let k = 0; k < (S.level > 15 ? 3 : 2); k++) { const it = pick(pool.length ? pool : ['metal', 'wood']); need[it] = (need[it] || 0) + 1; }
     b.dmg = { type: p.type, need };
-    b.job = null; // production pauses; queue stays
+    b.job = null; b.jobs = []; // production pauses; queue stays
   }
   G.recalc(); emit('changed'); emit('damaged', p.ids);
 }
@@ -219,7 +219,7 @@ export function rewardText(r) {
   return p.join(' + ');
 }
 const simAmount = (k) => Math.round((400 + S.level * 80) * k / 10) * 10;
-function grant(r, label) {
+export function grant(r, label) {
   if (r.sim) S.sim += simAmount(r.sim); if (r.cash) S.cash += r.cash; if (r.vu) S.vu += r.vu;
   for (let k = 0; k < (r.special || 0); k++) G.addSpecial(pick(SPECIAL_IDS), 1);
   G.toast(`🎁 ${label}: ${rewardText(r)}`); emit('sfx', 'levelup'); emit('market');
@@ -227,17 +227,17 @@ function grant(r, label) {
 
 // ------------------------------------------------------------------ Mayor's Pass
 const TASKS = {
-  taxes:   { t: (n) => `Collect taxes ${n} times`, n: [8, 15], p: 30 },
-  made:    { t: (n) => `Produce ${n} items`, n: [10, 25], p: 35 },
-  order:   { t: (n) => `Deliver ${n} trade orders`, n: [2, 4], p: 40 },
-  upgrade: { t: (n) => `Upgrade ${n} homes`, n: [1, 3], p: 45 },
-  build:   { t: (n) => `Build ${n} buildings`, n: [2, 4], p: 30 },
-  mission: { t: (n) => `Finish ${n} Roam missions`, n: [1, 2], p: 50 },
-  stall:   { t: (n) => `Sell ${n} times from your stall`, n: [1, 3], p: 40, need: 'thq' },
-  crate:   { t: (n) => `Fill ${n} cargo ship crates`, n: [2, 3], p: 45, need: 'port' },
-  plane:   { t: (n) => `Send ${n} cargo planes`, n: [1, 2], p: 45, need: 'airport' },
-  repair:  { t: (n) => `Repair ${n} buildings after disasters`, n: [2, 4], p: 50, need: 'vu' },
-  barter:  { t: (n) => `Make ${n} Trade Depot deals`, n: [1, 2], p: 35, need: 'depot' },
+  taxes:   { t: (n) => `Collect taxes ${n} time${n > 1 ? 's' : ''}`, n: [8, 15], p: 30 },
+  made:    { t: (n) => `Produce ${n} item${n > 1 ? 's' : ''}`, n: [10, 25], p: 35 },
+  order:   { t: (n) => `Deliver ${n} trade order${n > 1 ? 's' : ''}`, n: [2, 4], p: 40 },
+  upgrade: { t: (n) => `Upgrade ${n} home${n > 1 ? 's' : ''}`, n: [1, 3], p: 45 },
+  build:   { t: (n) => `Build ${n} building${n > 1 ? 's' : ''}`, n: [2, 4], p: 30 },
+  mission: { t: (n) => `Finish ${n} Roam mission${n > 1 ? 's' : ''}`, n: [1, 2], p: 50 },
+  stall:   { t: (n) => `Sell ${n} time${n > 1 ? 's' : ''} from your stall`, n: [1, 3], p: 40, need: 'thq' },
+  crate:   { t: (n) => `Fill ${n} cargo ship crate${n > 1 ? 's' : ''}`, n: [2, 3], p: 45, need: 'port' },
+  plane:   { t: (n) => `Send ${n} cargo plane${n > 1 ? 's' : ''}`, n: [1, 2], p: 45, need: 'airport' },
+  repair:  { t: (n) => `Repair ${n} building${n > 1 ? 's' : ''} after disasters`, n: [2, 4], p: 50, need: 'vu' },
+  barter:  { t: (n) => `Make ${n} Trade Depot deal${n > 1 ? 's' : ''}`, n: [1, 2], p: 35, need: 'depot' },
 };
 export const PASS_TIERS = 25, TIER_PTS = 100;
 export const tierReward = (i) => (i % 5 === 4 ? { cash: 5 + i, special: 2 } : [{ sim: 2 }, { special: 1 }, { vu: 3 }, { cash: 2 }][i % 4]);

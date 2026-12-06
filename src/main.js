@@ -11,6 +11,9 @@ import { updateSigns } from './models.js';
 import { loadHeroes, updateHeroNight } from './hero.js';
 import * as F from './features.js';
 import { initFx, updateFx } from './fx.js';
+import * as X from './extras.js';
+import { initWeather, updateWeather, wx, snapWeather } from './weather.js';
+import { initMusic } from './music.js';
 
 const canvas = document.getElementById('c');
 initGfx(canvas);
@@ -19,15 +22,19 @@ await loadHeroes();
 if (!G.load()) G.newGame();
 F.ensure();
 F.initFeatures();
+X.ensureExtras();
+X.initExtras();
 setQuality(S.settings.quality || 'high');
 
 initCity(canvas, document.getElementById('bubbles'), document.getElementById('labels'));
 initRoam(canvas);
 initUI();
 initFx();
+initWeather();
+initMusic(() => ({ music: S.settings.music !== false, sound: S.settings.sound !== false, night: gfx.night || 0, rain: wx.wet }));
 
 on('reset', () => {
-  G.resetSave(); clearTraffic(); G.newGame(); F.ensure(); fullRefresh();
+  G.resetSave(); clearTraffic(); G.newGame(); F.ensure(); X.ensureExtras(); fullRefresh();
   const c = city.cam; c.gTarget.set(0, 0, 0); c.gDist = 150;
 });
 
@@ -62,8 +69,10 @@ function frame() {
 function step(dt) {
   G.tick(dt);
   F.tickFeatures(dt);
+  X.tickExtras(dt);
   const focus = roam.active ? new THREE.Vector3(roam.p.x, 0, roam.p.z) : cityTarget();
   applyTime(S.tod, focus);
+  updateWeather(dt, roam.active ? new THREE.Vector3(roam.p.x, roam.p.y || 0, roam.p.z) : focus, roam.active ? 90 : Math.min(420, Math.max(110, city.cam.dist * 1.5)));
   animateWorld(dt, gfx.camera.position);
   updateRoam(dt);
   updateCity(dt);
@@ -84,8 +93,10 @@ requestAnimationFrame(() => {
   fullRefresh();
   frame();
   setTimeout(() => document.getElementById('loading').classList.add('done'), 300);
-  if (F.dailyReady()) setTimeout(() => document.getElementById('btnDaily').click(), 1200);
+  if (F.dailyReady() && !location.search.includes('weather=')) setTimeout(() => { if (!document.getElementById('modal').classList.contains('show')) document.getElementById('btnDaily').click(); }, 1200);
 });
 
 // handy for debugging in the console
-window.__sim = { G, gfx, city, roam, traffic, step, missions: Missions, F };
+// ?weather=rain|storm|snow|cloudy forces the weather (handy for testing)
+const qw = new URLSearchParams(location.search).get('weather'); if (qw && X.WEATHER[qw]) { X.setWeather(qw); snapWeather(); }
+window.__sim = { G, gfx, city, roam, traffic, step, missions: Missions, F, X };
